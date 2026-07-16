@@ -1,0 +1,55 @@
+# Python bytecode and test/tool caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments and local package artifacts
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# Large local dependencies and generated experiment resources
+/third_party/
+/checkpoints/
+/data/
+/outputs/
+
+# Model, replay, dataset, and media artifacts if created elsewhere
+*.safetensors
+*.ckpt
+*.pt
+*.pth
+*.pkl
+*.pickle
+*.hdf5
+*.h5
+*.parquet
+*.mp4
+*.avi
+*.webm
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+*.swo
+*~
+
+# IDE and OS metadata
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local secrets and machine-specific environment overrides
+.env
+.env.*
+!.env.example
