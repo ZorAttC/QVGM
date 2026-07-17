@@ -37,7 +37,7 @@ def test_polyak_update_endpoints_and_midpoint():
     assert all(torch.allclose(parameter, torch.full_like(parameter, 0.5)) for parameter in target.parameters())
 
 
-def test_td_target_respects_discount_done_and_action_source():
+def test_td_target_respects_discount_done_and_dataset_action_source():
     critic = _critic().eval()
     batch = {
         "next_z_state": torch.randn(2, 4),
@@ -50,10 +50,13 @@ def test_td_target_respects_discount_done_and_action_source():
         "discount": torch.tensor([[0.5], [0.5]]),
         "bootstrap_mask": torch.tensor([[1.0], [0.0]]),
     }
-    expected_next = critic.conservative_value(
-        batch["next_z_state"], batch["next_proprio"], batch["next_ref_chunk"], batch["next_ref_chunk_mask"]
+    expected_next = critic.mean_value(
+        batch["next_z_state"],
+        batch["next_proprio"],
+        batch["next_action_chunk_executed"],
+        batch["next_action_mask"],
     )
-    result = td_target(critic, batch, next_action_source="reference")
+    result = td_target(critic, batch, next_action_source="dataset")
     assert torch.allclose(result[0], 1.0 + 0.5 * expected_next[0])
     assert result[1].item() == 2.0
     assert not result.requires_grad

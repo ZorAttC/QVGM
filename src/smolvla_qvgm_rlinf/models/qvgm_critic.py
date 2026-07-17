@@ -16,21 +16,25 @@ class QVGMCriticConfig:
     action_dim: int = 7
     horizon: int = 5
     hidden_dim: int = 512
+    first_hidden_dim: int | None = None
     ensemble_size: int = 5
+    joint_state_norm: bool = False
 
 
 class ActionRepeatQNetwork(nn.Module):
     """Inject the candidate action at every critic stage."""
 
-    def __init__(self, state_dim: int, flat_action_dim: int, hidden_dim: int):
+    def __init__(
+        self, state_dim: int, flat_action_dim: int, hidden_dim: int, first_hidden_dim: int
+    ):
         super().__init__()
         self.input_layer = nn.Sequential(
-            nn.Linear(state_dim + flat_action_dim, hidden_dim),
-            nn.LayerNorm(hidden_dim),
+            nn.Linear(state_dim + flat_action_dim, first_hidden_dim),
+            nn.LayerNorm(first_hidden_dim),
             nn.SiLU(),
         )
         self.hidden_layer = nn.Sequential(
-            nn.Linear(hidden_dim + flat_action_dim, hidden_dim),
+            nn.Linear(first_hidden_dim + flat_action_dim, hidden_dim),
             nn.LayerNorm(hidden_dim),
             nn.SiLU(),
         )
@@ -57,10 +61,14 @@ class QVGMCriticEnsemble(nn.Module):
             nn.SiLU(),
         )
         state_dim = self.config.z_dim + self.config.proprio_feature_dim
+        self.state_norm = nn.LayerNorm(state_dim) if self.config.joint_state_norm else nn.Identity()
         flat_action_dim = self.config.horizon * self.config.action_dim
+        first_hidden_dim = self.config.first_hidden_dim or self.config.hidden_dim
         self.q_networks = nn.ModuleList(
             [
-                ActionRepeatQNetwork(state_dim, flat_action_dim, self.config.hidden_dim)
+                ActionRepeatQNetwork(
+                    state_dim, flat_action_dim, self.config.hidden_dim, first_hidden_dim
+                )
                 for _ in range(self.config.ensemble_size)
             ]
         )
@@ -70,7 +78,9 @@ class QVGMCriticEnsemble(nn.Module):
         return asdict(self.config)
 
     def encode_state(self, z_state: torch.Tensor, proprio: torch.Tensor) -> torch.Tensor:
-        return torch.cat([self.z_norm(z_state.float()), self.proprio_encoder(proprio.float())], dim=-1)
+        z = z_state.float() if self.config.joint_state_norm else self.z_norm(z_state.float())
+        state = torch.cat([z, self.proprio_encoder(proprio.float())], dim=-1)
+        return self.state_norm(state)
 
     def forward(
         self,
@@ -92,8 +102,12 @@ class QVGMCriticEnsemble(nn.Module):
         return torch.cat([network(state, action) for network in self.q_networks], dim=-1)
 
     def conservative_value(self, *args, **kwargs) -> torch.Tensor:
-        """Pessimistic value used for guidance: minimum across ensemble members."""
+        """Legacy pessimistic aggregate retained for API/checkpoint compatibility."""
         return self(*args, **kwargs).min(dim=-1, keepdim=True).values
+
+    def mean_value(self, *args, **kwargs) -> torch.Tensor:
+        """Q-VGM paper value: arithmetic mean across ensemble members."""
+        return self(*args, **kwargs).mean(dim=-1, keepdim=True)
 
     def disagreement(self, *args, **kwargs) -> torch.Tensor:
         return self(*args, **kwargs).std(dim=-1, keepdim=True, unbiased=False)

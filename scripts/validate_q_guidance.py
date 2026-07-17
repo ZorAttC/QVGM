@@ -9,7 +9,8 @@ import torch
 
 from smolvla_qvgm_rlinf.models.q_guidance import QGuidanceConfig, guide_action_chunk
 from smolvla_qvgm_rlinf.models.qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
-from train_qvgm_critic_mc import episode_split
+from smolvla_qvgm_rlinf.data.feature_cache import state_stratified_split, within_state_episode_split
+from train_qvgm_critic_mc import episode_split, parse_state_ids
 
 
 def main():
@@ -23,16 +24,28 @@ def main():
     parser.add_argument("--max-delta", type=float, default=0.2)
     parser.add_argument("--max-gradient-norm", type=float, default=1.0)
     parser.add_argument("--optimize-prefix-steps", type=int)
+    parser.add_argument("--optimize-action-dims", type=int)
+    parser.add_argument("--validation-states", help="Comma-separated reset state IDs")
+    parser.add_argument("--within-state-validation-fraction", type=float)
     parser.add_argument("--device", default="cuda")
     args = parser.parse_args()
     data = torch.load(args.cache, map_location=args.device, weights_only=True)
     manifest = json.loads(args.manifest.read_text())
-    _, indices, _ = episode_split(manifest, 2)
+    if args.validation_states and args.within_state_validation_fraction is not None:
+        raise ValueError("choose either validation-states or within-state-validation-fraction")
+    if args.within_state_validation_fraction is not None:
+        _, indices, _ = within_state_episode_split(
+            manifest, args.within_state_validation_fraction
+        )
+    elif args.validation_states:
+        _, indices, _ = state_stratified_split(manifest, parse_state_ids(args.validation_states))
+    else:
+        _, indices, _ = episode_split(manifest, 2)
     indices = indices.to(args.device)
     checkpoint = torch.load(args.checkpoint, map_location=args.device, weights_only=True)
     critic = QVGMCriticEnsemble(QVGMCriticConfig(**checkpoint["config"])).to(args.device).eval()
     critic.load_state_dict(checkpoint["model"])
-    reference = data["ref_chunk"][indices]
+    reference = data["ref_chunk"][indices].clamp(-1.0, 1.0)
     mask = data["ref_chunk_mask"][indices]
     guided, info = guide_action_chunk(
         critic,
@@ -46,6 +59,7 @@ def main():
             max_delta=args.max_delta,
             max_gradient_norm=args.max_gradient_norm,
             optimize_prefix_steps=args.optimize_prefix_steps,
+            optimize_action_dims=args.optimize_action_dims,
         ),
     )
     with torch.no_grad():

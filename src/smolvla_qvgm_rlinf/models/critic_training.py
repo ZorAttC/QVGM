@@ -38,7 +38,7 @@ def td_target(
     *,
     next_action_source: str,
 ) -> torch.Tensor:
-    """Compute a detached pessimistic H-step TD target."""
+    """Compute a detached ensemble-mean H-step TD target."""
     mapping = {
         "reference": ("next_ref_chunk", "next_ref_chunk_mask"),
         "dataset": ("next_action_chunk_executed", "next_action_mask"),
@@ -47,7 +47,9 @@ def td_target(
         raise ValueError(f"unsupported next action source: {next_action_source}")
     action_key, mask_key = mapping[next_action_source]
     with torch.no_grad():
-        next_q = target_critic.conservative_value(
+        # Q-VGM trains and improves against the ensemble mean.  The CQL term
+        # remains per-head, while the Bellman continuation uses \bar Q.
+        next_q = target_critic.mean_value(
             batch["next_z_state"],
             batch["next_proprio"],
             batch[action_key],
@@ -122,7 +124,11 @@ def cql_conservative_loss(
     )
     shape = (len(data_q), random_action_count, *batch["action_chunk_executed"].shape[-2:])
     uniform = torch.empty(shape, device=data_q.device).uniform_(-1.0, 1.0)
-    reference = batch["ref_chunk"][:, None].expand(-1, random_action_count, -1, -1)
+    # Cal-QL's local candidates are centered on the behavior action stored in
+    # the fixed rollout dataset, matching the paper's fully offline critic.
+    reference = batch["action_chunk_executed"][:, None].expand(
+        -1, random_action_count, -1, -1
+    )
     perturbed = (reference + torch.randn_like(reference) * reference_noise_std).clamp(-1.0, 1.0)
     candidates = torch.cat([uniform, perturbed], dim=1)
     candidate_q = evaluate_action_candidates(

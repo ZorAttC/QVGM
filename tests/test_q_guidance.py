@@ -36,3 +36,27 @@ def test_guidance_can_optimize_only_executed_prefix():
         QGuidanceConfig(steps=3, step_size=0.1, optimize_prefix_steps=1),
     )
     assert torch.equal(guided[:, 1], base[:, 1])
+
+
+def test_guidance_can_preserve_uncovered_action_dimensions():
+    critic = QVGMCriticEnsemble(
+        QVGMCriticConfig(
+            z_dim=4,
+            proprio_dim=2,
+            proprio_feature_dim=2,
+            action_dim=7,
+            horizon=2,
+            hidden_dim=8,
+            ensemble_size=2,
+        )
+    ).eval()
+    base = torch.zeros(3, 2, 7)
+    guided, _ = guide_action_chunk(
+        critic,
+        torch.randn(3, 4),
+        torch.randn(3, 2),
+        base,
+        torch.ones(3, 2, dtype=torch.bool),
+        QGuidanceConfig(steps=3, step_size=0.1, optimize_action_dims=6),
+    )
+    assert torch.equal(guided[..., 6], base[..., 6])

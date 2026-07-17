@@ -11,6 +11,7 @@ from .qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
 from .q_guidance import QGuidanceConfig, guide_action_chunk
 
 __all__ = [
+    "SmolVLARLinfPolicy",
     "FrozenSmolVLAPrefixExtractor",
     "PrefixFeatureConfig",
     "make_fixed_projection",
@@ -19,4 +20,15 @@ __all__ = [
     "QVGMCriticEnsemble",
     "QGuidanceConfig",
     "guide_action_chunk",
+]
+from .qvgm_residual import (
+    QVGMResidualConfig,
+    configure_qvgm_trainable_parameters,
+    residual_velocity_matching_loss,
+)
+
+__all__ += [
+    "QVGMResidualConfig",
+    "configure_qvgm_trainable_parameters",
+    "residual_velocity_matching_loss",
 ]

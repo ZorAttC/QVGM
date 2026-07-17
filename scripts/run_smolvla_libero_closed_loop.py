@@ -17,7 +17,10 @@ from omegaconf import OmegaConf
 from rlinf.envs.libero.libero_env import LiberoEnv
 from rlinf.models import get_model
 from smolvla_qvgm_rlinf.extension import register
-from smolvla_qvgm_rlinf.models.prefix_features import FrozenSmolVLAPrefixExtractor
+from smolvla_qvgm_rlinf.models.prefix_features import (
+    FrozenSmolVLAPrefixExtractor,
+    load_rlt_extractor,
+)
 from smolvla_qvgm_rlinf.models.q_guidance import QGuidanceConfig, guide_action_chunk
 from smolvla_qvgm_rlinf.models.qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
 
@@ -34,10 +37,16 @@ def parse_args() -> argparse.Namespace:
         help="Reset state index local to --task-id.",
     )
     parser.add_argument("--critic-checkpoint", type=Path)
+    parser.add_argument("--feature-extractor-checkpoint", type=Path)
     parser.add_argument("--guidance-steps", type=int, default=20)
     parser.add_argument("--guidance-step-size", type=float, default=0.05)
     parser.add_argument("--guidance-max-delta", type=float, default=0.2)
     parser.add_argument("--guidance-optimize-prefix-steps", type=int)
+    parser.add_argument(
+        "--guidance-optimize-action-dims",
+        type=int,
+        help="Only optimize the first N action dimensions (use 6 to preserve gripper).",
+    )
     parser.add_argument("--no-video", action="store_true")
     parser.add_argument("--output-dir", type=Path, default=Path("outputs/phase_5"))
     parser.add_argument("--model-path", type=Path)
@@ -79,7 +88,11 @@ def main() -> None:
             QVGMCriticConfig(**critic_payload["config"])
         ).cuda().eval()
         critic.load_state_dict(critic_payload["model"])
-        feature_extractor = FrozenSmolVLAPrefixExtractor(model.policy).cuda().eval()
+        feature_extractor = (
+            load_rlt_extractor(model.policy, args.feature_extractor_checkpoint, device="cuda")
+            if args.feature_extractor_checkpoint is not None
+            else FrozenSmolVLAPrefixExtractor(model.policy).cuda().eval()
+        )
         torch.random.set_rng_state(cpu_rng_state)
         torch.cuda.set_rng_state_all(cuda_rng_state)
     env_cfg = OmegaConf.load("configs/rlinf/libero_smolvla_closed_loop.yaml")
@@ -166,6 +179,7 @@ def main() -> None:
                         step_size=args.guidance_step_size,
                         max_delta=args.guidance_max_delta,
                         optimize_prefix_steps=args.guidance_optimize_prefix_steps,
+                        optimize_action_dims=args.guidance_optimize_action_dims,
                     ),
                 )
                 guidance_records.append(
@@ -175,17 +189,19 @@ def main() -> None:
                         "delta_abs_mean": (guided - reference).abs().mean().item(),
                     }
                 )
-                chunk = guided[:, :1].cpu()
+                chunk = guided[:, : int(model_cfg.num_action_chunks)].cpu()
             remaining = args.max_steps - len(actions_seen)
             chunk = chunk[:, :remaining]
             observation_steps, rewards, terminated, truncated, infos = env.chunk_step(chunk)
+            executed = 0
             for index in range(chunk.shape[1]):
                 actions_seen.append(chunk[0, index].numpy())
                 frames.append(observation_steps[index]["main_images"][0].cpu().numpy())
+                executed = index + 1
                 if bool(terminated[0, index] or truncated[0, index]):
                     done = True
                     break
-            observation = observation_steps[-1]
+            observation = observation_steps[executed - 1]
 
         actions = np.asarray(actions_seen, dtype=np.float32)
         metrics = {

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
 
 import torch
 import torch.nn.functional as F
@@ -14,6 +16,17 @@ class PrefixFeatureConfig:
     output_dim: int = 512
     projection_seed: int = 1000
     pooling: str = "layer_norm_masked_mean"
+
+
+@dataclass(frozen=True)
+class RLTFeatureConfig:
+    input_dim: int = 960
+    embed_dim: int = 2048
+    num_rl_tokens: int = 1
+    prefix_seq_len: int = 177
+    num_layers: int = 2
+    num_heads: int = 8
+    mlp_ratio: float = 4.0
 
 
 def make_fixed_projection(
@@ -71,25 +84,74 @@ class FrozenSmolVLAPrefixExtractor(nn.Module):
 
     @torch.inference_mode()
     def forward(self, batch: dict) -> torch.Tensor:
-        normalized_batch = self.policy.normalize_inputs(dict(batch))
-        images, image_masks = self.policy.prepare_images(normalized_batch)
-        state = self.policy.prepare_state(normalized_batch)
-        language_tokens, language_masks = self.policy.prepare_language(normalized_batch)
-        model = self.policy.model
-        prefix, pad_mask, attention_mask = model.embed_prefix(
-            images, image_masks, language_tokens, language_masks, state=state
-        )
-        attention_2d = _make_attention_mask(pad_mask, attention_mask)
-        position_ids = torch.cumsum(pad_mask, dim=1) - 1
-        (prefix_hidden, _), _ = model.vlm_with_expert.forward(
-            attention_mask=attention_2d,
-            position_ids=position_ids,
-            past_key_values=None,
-            inputs_embeds=[prefix, None],
-            use_cache=False,
-            fill_kv_cache=True,
-        )
+        prefix_hidden, pad_mask = extract_prefix_hidden(self.policy, batch)
         return pool_prefix_hidden(prefix_hidden, pad_mask, self.projection)
+
+
+def extract_prefix_hidden(policy: nn.Module, batch: dict) -> tuple[torch.Tensor, torch.Tensor]:
+    """Run the exact frozen SmolVLA prefix path and return token features/mask."""
+    normalized_batch = policy.normalize_inputs(dict(batch))
+    images, image_masks = policy.prepare_images(normalized_batch)
+    state = policy.prepare_state(normalized_batch)
+    language_tokens, language_masks = policy.prepare_language(normalized_batch)
+    model = policy.model
+    prefix, pad_mask, attention_mask = model.embed_prefix(
+        images, image_masks, language_tokens, language_masks, state=state
+    )
+    attention_2d = _make_attention_mask(pad_mask, attention_mask)
+    position_ids = torch.cumsum(pad_mask, dim=1) - 1
+    (prefix_hidden, _), _ = model.vlm_with_expert.forward(
+        attention_mask=attention_2d,
+        position_ids=position_ids,
+        past_key_values=None,
+        inputs_embeds=[prefix, None],
+        use_cache=False,
+        fill_kv_cache=True,
+    )
+    return prefix_hidden, pad_mask
+
+
+def make_rlt_module(config: RLTFeatureConfig) -> nn.Module:
+    from rlinf.models.embodiment.modules.rlt_token_transformer import RLTTokenTransformer
+
+    return RLTTokenTransformer(**asdict(config))
+
+
+class FrozenSmolVLARLTExtractor(nn.Module):
+    """Frozen SmolVLA prefix plus a trained RLT token autoencoder encoder."""
+
+    def __init__(self, policy: nn.Module, rlt_module: nn.Module, config: RLTFeatureConfig):
+        super().__init__()
+        self.policy = policy
+        self.rlt_module = rlt_module
+        self.feature_config = config
+        self.policy.eval()
+        self.rlt_module.eval()
+        for parameter in self.parameters():
+            parameter.requires_grad_(False)
+
+    @property
+    def config_dict(self) -> dict[str, Any]:
+        return {"kind": "rlt_autoencoder", **asdict(self.feature_config)}
+
+    @torch.inference_mode()
+    def forward(self, batch: dict) -> torch.Tensor:
+        prefix_hidden, pad_mask = extract_prefix_hidden(self.policy, batch)
+        rlt_parameter = next(self.rlt_module.parameters())
+        return self.rlt_module.encode_flat(
+            prefix_hidden.to(device=rlt_parameter.device, dtype=rlt_parameter.dtype),
+            pad_mask,
+        ).float()
+
+
+def load_rlt_extractor(
+    policy: nn.Module, checkpoint: str | Path, *, device: str | torch.device = "cuda"
+) -> FrozenSmolVLARLTExtractor:
+    payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    config = RLTFeatureConfig(**payload["config"])
+    module = make_rlt_module(config).to(device=device, dtype=torch.bfloat16)
+    module.load_state_dict(payload["model"])
+    return FrozenSmolVLARLTExtractor(policy, module, config).to(device).eval()
 
 
 def _make_attention_mask(pad_mask: torch.Tensor, attention_mask: torch.Tensor) -> torch.Tensor:

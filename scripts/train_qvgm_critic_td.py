@@ -10,14 +10,18 @@ from pathlib import Path
 
 import torch
 
-from smolvla_qvgm_rlinf.data.feature_cache import sha256_file
+from smolvla_qvgm_rlinf.data.feature_cache import (
+    sha256_file,
+    state_stratified_split,
+    within_state_episode_split,
+)
 from smolvla_qvgm_rlinf.models.critic_training import (
     cql_conservative_loss,
     polyak_update,
     td_ensemble_loss,
 )
 from smolvla_qvgm_rlinf.models.qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
-from train_qvgm_critic_mc import action_gradient_metrics, episode_split, evaluate
+from train_qvgm_critic_mc import action_gradient_metrics, episode_split, evaluate, parse_state_ids
 
 
 def parse_args():
@@ -36,6 +40,15 @@ def parse_args():
     parser.add_argument("--cql-reference-noise-std", type=float, default=0.1)
     parser.add_argument("--calql", action="store_true")
     parser.add_argument("--validation-episodes", type=int, default=2)
+    parser.add_argument(
+        "--validation-states",
+        help="Comma-separated reset state IDs; overrides --validation-episodes",
+    )
+    parser.add_argument(
+        "--within-state-validation-fraction",
+        type=float,
+        help="Hold out this fraction of complete episodes inside every reset state",
+    )
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--device", default="cuda")
     return parser.parse_args()
@@ -71,9 +84,21 @@ def main():
     torch.manual_seed(args.seed)
     data = torch.load(args.cache, map_location=args.device, weights_only=True)
     manifest = json.loads(args.manifest.read_text())
-    train_indices, validation_indices, success_labels = episode_split(
-        manifest, args.validation_episodes
-    )
+    if args.validation_states and args.within_state_validation_fraction is not None:
+        raise ValueError("choose either validation-states or within-state-validation-fraction")
+    validation_states = parse_state_ids(args.validation_states) if args.validation_states else None
+    if args.within_state_validation_fraction is not None:
+        train_indices, validation_indices, success_labels = within_state_episode_split(
+            manifest, args.within_state_validation_fraction
+        )
+    elif validation_states is None:
+        train_indices, validation_indices, success_labels = episode_split(
+            manifest, args.validation_episodes
+        )
+    else:
+        train_indices, validation_indices, success_labels = state_stratified_split(
+            manifest, validation_states
+        )
     train_indices = train_indices.to(args.device)
     validation_indices = validation_indices.to(args.device)
     success_labels = success_labels.to(args.device)
@@ -151,6 +176,12 @@ def main():
         "tau": args.tau,
         "cache_sha256": sha256_file(args.cache),
         "cache_manifest_sha256": sha256_file(args.manifest),
+        "split": {
+            "train_indices": train_indices.cpu(),
+            "validation_indices": validation_indices.cpu(),
+            "validation_states": sorted(validation_states) if validation_states else None,
+            "within_state_validation_fraction": args.within_state_validation_fraction,
+        },
     }
     torch.save(checkpoint, args.output_dir / "checkpoint-final.pt")
     output = {
