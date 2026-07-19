@@ -1,4 +1,4 @@
-"""Deterministic weighted collection plan for task-7 critic data."""
+"""Deterministic collection plans for LIBERO critic data."""
 
 from __future__ import annotations
 
@@ -20,6 +20,20 @@ class CollectionItem:
     def key(self) -> str:
         sigma = f"{self.sigma:.3f}".replace(".", "p")
         return f"state_{self.state_id:02d}_repeat_{self.repeat_id:02d}_sigma_{sigma}"
+
+
+@dataclass(frozen=True)
+class SuiteCollectionItem:
+    task_id: int
+    state_id: int
+    repeat_id: int = 0
+
+    @property
+    def key(self) -> str:
+        return (
+            f"task_{self.task_id:02d}_state_{self.state_id:02d}_"
+            f"repeat_{self.repeat_id:02d}"
+        )
 
 
 def parse_states(specification: str) -> list[int]:
@@ -46,3 +60,16 @@ def make_plan(states: list[int], failure_states: set[int]) -> list[CollectionIte
             for repeat_id, sigma in enumerate(sigmas)
         )
     return plan
+
+
+def make_suite_plan(
+    task_ids: list[int], states: list[int], *, repeats: int = 1
+) -> list[SuiteCollectionItem]:
+    if repeats <= 0:
+        raise ValueError("repeats must be positive")
+    return [
+        SuiteCollectionItem(task_id, state_id, repeat_id)
+        for task_id in sorted(set(task_ids))
+        for state_id in sorted(set(states))
+        for repeat_id in range(repeats)
+    ]

@@ -22,6 +22,10 @@ from smolvla_qvgm_rlinf.models.prefix_features import (
     load_rlt_extractor,
 )
 from smolvla_qvgm_rlinf.models.q_guidance import QGuidanceConfig, guide_action_chunk
+from smolvla_qvgm_rlinf.models.q_selection import (
+    repeat_policy_batch,
+    select_best_action_chunk,
+)
 from smolvla_qvgm_rlinf.models.qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
 
 
@@ -30,6 +34,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--states", default="0-49")
     parser.add_argument("--seeds", default="2001,2002")
     parser.add_argument("--task-id", type=int, default=7)
+    parser.add_argument(
+        "--task-suite",
+        default="libero_spatial",
+        help="LIBERO benchmark suite name, for example libero_spatial or libero_10.",
+    )
     parser.add_argument("--max-steps", type=int, default=240)
     parser.add_argument(
         "--action-steps",
@@ -39,6 +48,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--model-path", type=Path, required=True)
     parser.add_argument("--critic-checkpoint", type=Path)
+    parser.add_argument(
+        "--critic-mode",
+        choices=("guidance", "selection"),
+        default="guidance",
+        help="How to use a provided critic. Ignored when no critic is provided.",
+    )
     parser.add_argument(
         "--feature-extractor-checkpoint",
         type=Path,
@@ -50,6 +65,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--guidance-max-delta", type=float, default=0.05)
     parser.add_argument("--guidance-optimize-prefix-steps", type=int, default=5)
     parser.add_argument("--guidance-optimize-action-dims", type=int, default=7)
+    parser.add_argument(
+        "--selection-candidates",
+        type=int,
+        default=4,
+        help="Number of independently sampled policy chunks for test-time Q selection.",
+    )
     return parser.parse_args()
 
 
@@ -65,6 +86,9 @@ def main() -> None:
         raise ValueError("states and seeds must be non-empty")
     if args.action_steps <= 0:
         raise ValueError("action-steps must be positive")
+    if args.critic_checkpoint is not None and args.critic_mode == "selection":
+        if args.selection_candidates < 2:
+            raise ValueError("selection-candidates must be at least two")
     os.environ.setdefault("MUJOCO_GL", "egl")
     os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
     args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -95,6 +119,7 @@ def main() -> None:
     )
 
     env_cfg = OmegaConf.load("configs/rlinf/libero_smolvla_closed_loop.yaml")
+    env_cfg.task_suite_name = args.task_suite
     env_cfg.max_episode_steps = args.max_steps
     env_cfg.task_id_filter = [args.task_id]
     env_cfg.specific_reset_id = None
@@ -133,16 +158,21 @@ def main() -> None:
                 steps = 0
                 q_improvements = []
                 action_deltas = []
+                selection_indices = []
+                selection_q_improvements = []
+                selection_q_stds = []
+                selection_disagreements = []
                 action_min = float("inf")
                 action_max = float("-inf")
                 gripper_min = float("inf")
                 gripper_max = float("-inf")
                 all_finite = True
                 while not done and steps < args.max_steps:
-                    base_chunk, result = model.predict_action_batch(observation)
                     if critic is None:
+                        base_chunk, _ = model.predict_action_batch(observation)
                         action = base_chunk[:, : args.action_steps].cpu()
-                    else:
+                    elif args.critic_mode == "guidance":
+                        _, result = model.predict_action_batch(observation)
                         prepared = model._prepare_rollout_batch(observation)
                         with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
                             z_state = feature_extractor(prepared)
@@ -165,6 +195,47 @@ def main() -> None:
                         action = guided[:, : args.action_steps].cpu()
                         q_improvements.append((info["best_q"] - info["base_q"]).item())
                         action_deltas.append((guided - reference).abs().mean().item())
+                    else:
+                        prepared = model._prepare_rollout_batch(observation)
+                        with torch.inference_mode(), torch.autocast(
+                            "cuda", dtype=torch.bfloat16
+                        ):
+                            z_state = feature_extractor(prepared)
+                            repeated = repeat_policy_batch(
+                                prepared, args.selection_candidates
+                            )
+                            sampled = model.sample_predicted_action_chunk(repeated)
+                        batch_size = prepared["observation.state"].shape[0]
+                        candidates = (
+                            sampled[
+                                :, : critic.config.horizon, : critic.config.action_dim
+                            ]
+                            .reshape(
+                                batch_size,
+                                args.selection_candidates,
+                                critic.config.horizon,
+                                critic.config.action_dim,
+                            )
+                            .float()
+                            .clamp(-1.0, 1.0)
+                        )
+                        selected, info = select_best_action_chunk(
+                            critic,
+                            z_state,
+                            prepared["observation.state"],
+                            candidates,
+                        )
+                        action = selected[:, : args.action_steps].cpu()
+                        selection_indices.extend(info["selected_index"].cpu().tolist())
+                        selection_q_improvements.extend(
+                            (info["selected_q"] - info["first_candidate_q"])
+                            .cpu()
+                            .tolist()
+                        )
+                        selection_q_stds.extend(info["candidate_q_std"].cpu().tolist())
+                        selection_disagreements.extend(
+                            info["selected_disagreement"].cpu().tolist()
+                        )
                     remaining = args.max_steps - steps
                     action = action[:, :remaining]
                     array = action[0].numpy()
@@ -184,7 +255,7 @@ def main() -> None:
                     observation = observation_steps[executed - 1]
 
                 record = {
-                    "suite": "libero_spatial",
+                    "suite": args.task_suite,
                     "task_id": args.task_id,
                     "task_reset_state_id": state_id,
                     "global_reset_state_id": global_state_id,
@@ -199,7 +270,15 @@ def main() -> None:
                         if args.feature_extractor_checkpoint
                         else None
                     ),
-                    "guidance_enabled": critic is not None,
+                    "critic_mode": (
+                        args.critic_mode if critic is not None else "none"
+                    ),
+                    "guidance_enabled": (
+                        critic is not None and args.critic_mode == "guidance"
+                    ),
+                    "q_selection_enabled": (
+                        critic is not None and args.critic_mode == "selection"
+                    ),
                     "action_steps_per_replan": args.action_steps,
                     "max_steps": args.max_steps,
                     "steps": steps,
@@ -219,7 +298,7 @@ def main() -> None:
                             "optimize_prefix_steps": guidance_config.optimize_prefix_steps,
                             "optimize_action_dims": guidance_config.optimize_action_dims,
                         }
-                        if critic is not None
+                        if critic is not None and args.critic_mode == "guidance"
                         else None
                     ),
                     "guidance_q_improvement_mean": (
@@ -227,6 +306,36 @@ def main() -> None:
                     ),
                     "guidance_delta_abs_mean": (
                         float(np.mean(action_deltas)) if action_deltas else None
+                    ),
+                    "selection": (
+                        {
+                            "candidate_count": args.selection_candidates,
+                            "aggregation": "ensemble_mean",
+                            "action_gradient": False,
+                        }
+                        if critic is not None and args.critic_mode == "selection"
+                        else None
+                    ),
+                    "selection_selected_index_histogram": (
+                        {
+                            str(index): int(selection_indices.count(index))
+                            for index in sorted(set(selection_indices))
+                        }
+                        if selection_indices
+                        else None
+                    ),
+                    "selection_q_improvement_over_first_mean": (
+                        float(np.mean(selection_q_improvements))
+                        if selection_q_improvements
+                        else None
+                    ),
+                    "selection_candidate_q_std_mean": (
+                        float(np.mean(selection_q_stds)) if selection_q_stds else None
+                    ),
+                    "selection_selected_disagreement_mean": (
+                        float(np.mean(selection_disagreements))
+                        if selection_disagreements
+                        else None
                     ),
                     "elapsed_seconds": time.perf_counter() - started,
                 }
@@ -238,6 +347,8 @@ def main() -> None:
         env.env.close()
 
     summary = {
+        "suite": args.task_suite,
+        "task_id": args.task_id,
         "episodes": len(records),
         "states": states,
         "seeds": seeds,
@@ -250,6 +361,14 @@ def main() -> None:
         ],
         "mean_steps": float(np.mean([record["steps"] for record in records])),
         "all_actions_finite": all(record["action_finite"] for record in records),
+        "critic_mode": (
+            args.critic_mode if args.critic_checkpoint is not None else "none"
+        ),
+        "selection_candidates": (
+            args.selection_candidates
+            if args.critic_checkpoint is not None and args.critic_mode == "selection"
+            else None
+        ),
     }
     (args.output_dir / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))

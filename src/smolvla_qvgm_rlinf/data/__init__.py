@@ -1,6 +1,10 @@
 """Datasets used by SmolVLA SFT and offline RL."""
 
-from .libero_hdf5 import LiberoHDF5TaskDataset, compute_libero_hdf5_stats
+from .libero_hdf5 import (
+    LiberoHDF5MultiTaskDataset,
+    LiberoHDF5TaskDataset,
+    compute_libero_hdf5_stats,
+)
 from .policy_observation_cache import (
     QVGMPolicyObservationDataset,
     load_policy_observation_cache,
@@ -10,6 +14,7 @@ from .policy_observation_cache import (
 
 __all__ = [
     "LiberoHDF5TaskDataset",
+    "LiberoHDF5MultiTaskDataset",
     "compute_libero_hdf5_stats",
     "QVGMPolicyObservationDataset",
     "load_policy_observation_cache",

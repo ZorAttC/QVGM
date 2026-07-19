@@ -152,6 +152,13 @@ def main() -> None:
         ),
     )
     generator = torch.Generator(device="cpu").manual_seed(seed)
+    sampling_weights = None
+    if bool(cfg.data.get("task_balanced_sampling", False)):
+        task_indices = dataset.observations["task_index"].long()
+        _, inverse, counts = torch.unique(
+            task_indices, sorted=True, return_inverse=True, return_counts=True
+        )
+        sampling_weights = counts[inverse].double().reciprocal()
     start_step = 0
     if args.resume_from:
         trainer_state = torch.load(
@@ -191,7 +198,17 @@ def main() -> None:
         optimizer.zero_grad(set_to_none=True)
         totals = {"loss": 0.0, "q_improvement": 0.0, "action_delta_abs": 0.0, "target_residual_norm": 0.0}
         for _ in range(accumulation):
-            indices = torch.randint(len(dataset), (batch_size,), generator=generator).tolist()
+            if sampling_weights is None:
+                indices = torch.randint(
+                    len(dataset), (batch_size,), generator=generator
+                ).tolist()
+            else:
+                indices = torch.multinomial(
+                    sampling_weights,
+                    batch_size,
+                    replacement=True,
+                    generator=generator,
+                ).tolist()
             raw_batch = default_collate([dataset[index] for index in indices])
             batch = prepare_cached_policy_batch(raw_batch, device)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=device.startswith("cuda")):

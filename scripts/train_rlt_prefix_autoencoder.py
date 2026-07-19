@@ -34,6 +34,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--num-heads", type=int, default=8)
     parser.add_argument("--mlp-ratio", type=float, default=4.0)
     parser.add_argument("--validation-fraction", type=float, default=1 / 3)
+    parser.add_argument(
+        "--validation-states",
+        help=(
+            "Comma-separated reset states held out for every task. Use this for "
+            "suite data with one rollout per task/state pair."
+        ),
+    )
     parser.add_argument("--log-interval", type=int, default=100)
     parser.add_argument("--checkpoint-interval", type=int, default=500)
     parser.add_argument("--validation-samples", type=int, default=256)
@@ -80,23 +87,48 @@ def main() -> None:
     torch.cuda.manual_seed_all(args.seed)
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
-    files = sorted(args.token_dir.glob("state_*.pt"))
+    files = sorted(args.token_dir.glob("*.pt"))
     if not files:
         raise FileNotFoundError(f"no token files in {args.token_dir}")
     payloads = [torch.load(path, map_location="cpu", weights_only=True) for path in files]
-    files_by_state: dict[int, list[tuple[int, int]]] = defaultdict(list)
-    for file_index, payload in enumerate(payloads):
-        state_id = payload.get("task_reset_state_id")
-        repeat_id = payload.get("repeat_id")
-        if state_id is None or repeat_id is None:
-            raise ValueError("token payload is missing state/repeat metadata")
-        files_by_state[int(state_id)].append((int(repeat_id), file_index))
     validation_files: set[int] = set()
-    for state_id, repeats in files_by_state.items():
-        count = max(1, math.ceil(len(repeats) * args.validation_fraction))
-        if count >= len(repeats):
-            raise ValueError(f"state {state_id} has no RLT training episode after split")
-        validation_files.update(index for _, index in sorted(repeats)[-count:])
+    if args.validation_states:
+        validation_states = {
+            int(value.strip()) for value in args.validation_states.split(",") if value.strip()
+        }
+        if not validation_states:
+            raise ValueError("validation-states must be non-empty")
+        for file_index, payload in enumerate(payloads):
+            state_id = payload.get("task_reset_state_id")
+            if state_id is None:
+                raise ValueError("token payload is missing reset-state metadata")
+            if int(state_id) in validation_states:
+                validation_files.add(file_index)
+        task_ids = {int(payload.get("task_id", -1)) for payload in payloads}
+        for task_id in task_ids:
+            task_files = [
+                index
+                for index, payload in enumerate(payloads)
+                if int(payload.get("task_id", -1)) == task_id
+            ]
+            if not any(index in validation_files for index in task_files):
+                raise ValueError(f"task {task_id} has no RLT validation episode")
+            if not any(index not in validation_files for index in task_files):
+                raise ValueError(f"task {task_id} has no RLT training episode")
+    else:
+        files_by_state: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
+        for file_index, payload in enumerate(payloads):
+            state_id = payload.get("task_reset_state_id")
+            repeat_id = payload.get("repeat_id")
+            if state_id is None or repeat_id is None:
+                raise ValueError("token payload is missing state/repeat metadata")
+            key = (int(payload.get("task_id", -1)), int(state_id))
+            files_by_state[key].append((int(repeat_id), file_index))
+        for key, repeats in files_by_state.items():
+            count = max(1, math.ceil(len(repeats) * args.validation_fraction))
+            if count >= len(repeats):
+                raise ValueError(f"task/state {key} has no RLT training episode after split")
+            validation_files.update(index for _, index in sorted(repeats)[-count:])
     train_payloads = [payload for index, payload in enumerate(payloads) if index not in validation_files]
     validation_payloads = [payload for index, payload in enumerate(payloads) if index in validation_files]
     hidden = torch.cat([payload["hidden"] for payload in train_payloads]).contiguous()

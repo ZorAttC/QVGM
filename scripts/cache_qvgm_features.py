@@ -149,6 +149,7 @@ def main() -> None:
     episode_records = []
     for path in paths:
         episode = load_collected_episode(path)
+        metadata = episode.get("qvgm_metadata", {})
         transitions = build_chunk_transitions(episode, horizon=args.horizon, gamma=args.gamma)
         if args.prefix_token_dir is not None:
             if args.rlt_checkpoint is None:
@@ -202,15 +203,27 @@ def main() -> None:
                 "bootstrap_mask": transitions.bootstrap_mask,
                 "discount": transitions.discount,
                 "mc_return": transitions.mc_return,
+                "task_id": torch.full(
+                    (length,), int(metadata.get("task_id", -1)), dtype=torch.int16
+                ),
+                "reset_state_id": torch.full(
+                    (length,),
+                    int(
+                        metadata.get(
+                            "task_reset_state_id", metadata.get("state_id", -1)
+                        )
+                    ),
+                    dtype=torch.int16,
+                ),
             }
         )
-        metadata = episode.get("qvgm_metadata", {})
         perturbation_infos = episode.get("infos", [])
         episode_records.append(
             {
                 "file": str(path.resolve()),
                 "transitions": length,
                 "success": bool(episode["success"]),
+                "task_id": metadata.get("task_id"),
                 "task_reset_state_id": metadata.get(
                     "task_reset_state_id", metadata.get("state_id")
                 ),

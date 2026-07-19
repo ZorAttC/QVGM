@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fine-tune SmolVLA on one raw LIBERO HDF5 task."""
+"""Fine-tune SmolVLA on one or more raw LIBERO HDF5 tasks."""
 
 from __future__ import annotations
 
@@ -13,9 +13,13 @@ from pathlib import Path
 import numpy as np
 import torch
 from omegaconf import OmegaConf
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, WeightedRandomSampler
 
-from smolvla_qvgm_rlinf.data import LiberoHDF5TaskDataset, compute_libero_hdf5_stats
+from smolvla_qvgm_rlinf.data import (
+    LiberoHDF5MultiTaskDataset,
+    LiberoHDF5TaskDataset,
+    compute_libero_hdf5_stats,
+)
 from smolvla_qvgm_rlinf.models.checkpoint import load_smolvla_checkpoint
 
 
@@ -23,18 +27,43 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/experiments/task0_sft_smoke.yaml")
     parser.add_argument("--steps", type=int)
+    parser.add_argument("--output-dir", type=Path)
     args = parser.parse_args()
     cfg = OmegaConf.load(args.config)
     steps = args.steps or int(cfg.steps)
-    output = Path(cfg.output_dir)
+    output = args.output_dir or Path(cfg.output_dir)
     output.mkdir(parents=True, exist_ok=True)
     random.seed(cfg.seed)
     np.random.seed(cfg.seed)
     torch.manual_seed(cfg.seed)
 
-    stats = compute_libero_hdf5_stats(cfg.dataset_path)
-    dataset = LiberoHDF5TaskDataset(cfg.dataset_path, cfg.task, chunk_size=50)
-    loader = DataLoader(dataset, batch_size=cfg.batch_size, shuffle=True, num_workers=0, pin_memory=True)
+    sampler = None
+    if "datasets" in cfg:
+        dataset_paths = [str(item.path) for item in cfg.datasets]
+        task_texts = [str(item.task) for item in cfg.datasets]
+        stats = compute_libero_hdf5_stats(dataset_paths)
+        dataset = LiberoHDF5MultiTaskDataset(dataset_paths, task_texts, chunk_size=50)
+        if bool(cfg.get("task_balanced_sampling", True)):
+            generator = torch.Generator().manual_seed(int(cfg.seed))
+            sampler = WeightedRandomSampler(
+                dataset.task_balanced_sample_weights(),
+                num_samples=len(dataset),
+                replacement=True,
+                generator=generator,
+            )
+    else:
+        dataset_paths = [str(cfg.dataset_path)]
+        task_texts = [str(cfg.task)]
+        stats = compute_libero_hdf5_stats(cfg.dataset_path)
+        dataset = LiberoHDF5TaskDataset(cfg.dataset_path, cfg.task, chunk_size=50)
+    loader = DataLoader(
+        dataset,
+        batch_size=cfg.batch_size,
+        shuffle=sampler is None,
+        sampler=sampler,
+        num_workers=int(cfg.get("num_workers", 0)),
+        pin_memory=True,
+    )
     policy = load_smolvla_checkpoint(
         cfg.base_checkpoint, device="cuda", dtype=torch.bfloat16, dataset_stats=stats
     )
@@ -90,7 +119,20 @@ def main() -> None:
     metrics = {
         "steps": steps,
         "dataset_frames": len(dataset),
-        "dataset_demos": len({name for name, _, _ in dataset.samples}),
+        "dataset_demos": (
+            sum(dataset.task_demo_counts)
+            if isinstance(dataset, LiberoHDF5MultiTaskDataset)
+            else len({name for name, _, _ in dataset.samples})
+        ),
+        "dataset_tasks": len(task_texts),
+        "dataset_paths": dataset_paths,
+        "task_texts": task_texts,
+        "task_frame_counts": (
+            dataset.task_frame_counts
+            if isinstance(dataset, LiberoHDF5MultiTaskDataset)
+            else [len(dataset)]
+        ),
+        "task_balanced_sampling": sampler is not None,
         "initial_loss": records[0]["loss"],
         "final_loss": records[-1]["loss"],
         "min_loss": min(record["loss"] for record in records),

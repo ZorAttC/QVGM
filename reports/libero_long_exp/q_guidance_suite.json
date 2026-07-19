@@ -1,0 +1,219 @@
+{
+  "protocol": {
+    "tasks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "states_per_task": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "seed": 2001,
+    "episodes": 500,
+    "method": "guidance",
+    "action_steps_per_replan": 5
+  },
+  "artifacts": {
+    "model_path": "/home/caoyuhao/QVGM/checkpoints/smolvla_libero_long/orientation_fixed_v2_public_recipe_20k/checkpoint-final/pretrained_model",
+    "critic_checkpoint": "/home/caoyuhao/QVGM/checkpoints/qvgm_critic/libero_long_orientation_fixed_v2_rlt2048_calql_a005_n005_v1/checkpoint-final.pt",
+    "feature_extractor_checkpoint": "/home/caoyuhao/QVGM/data/qvgm_buffers/libero_long_orientation_fixed_v2_h5_rlt2048_v1/feature_extractor.pt"
+  },
+  "method_config": {
+    "guidance": {
+      "max_delta": 0.05,
+      "optimize_action_dims": 6,
+      "optimize_prefix_steps": 5,
+      "step_size": 0.02,
+      "steps": 10
+    },
+    "selection": null
+  },
+  "successes": 297,
+  "success_rate": 0.594,
+  "success_rate_95_wilson_ci": [
+    0.5503970661272916,
+    0.6361695578659367
+  ],
+  "per_task": [
+    {
+      "task": 0,
+      "successes": 20,
+      "episodes": 50,
+      "success_rate": 0.4,
+      "success_rate_95_wilson_ci": [
+        0.27608389730256544,
+        0.5381856225241064
+      ]
+    },
+    {
+      "task": 1,
+      "successes": 27,
+      "episodes": 50,
+      "success_rate": 0.54,
+      "success_rate_95_wilson_ci": [
+        0.40398871399157477,
+        0.6703034780777566
+      ]
+    },
+    {
+      "task": 2,
+      "successes": 42,
+      "episodes": 50,
+      "success_rate": 0.84,
+      "success_rate_95_wilson_ci": [
+        0.7148578393696501,
+        0.916625793219666
+      ]
+    },
+    {
+      "task": 3,
+      "successes": 47,
+      "episodes": 50,
+      "success_rate": 0.94,
+      "success_rate_95_wilson_ci": [
+        0.8378290831116182,
+        0.979385029651026
+      ]
+    },
+    {
+      "task": 4,
+      "successes": 28,
+      "episodes": 50,
+      "success_rate": 0.56,
+      "success_rate_95_wilson_ci": [
+        0.4230602802165686,
+        0.6883780078874284
+      ]
+    },
+    {
+      "task": 5,
+      "successes": 43,
+      "episodes": 50,
+      "success_rate": 0.86,
+      "success_rate_95_wilson_ci": [
+        0.7381380628941446,
+        0.9304916657298371
+      ]
+    },
+    {
+      "task": 6,
+      "successes": 24,
+      "episodes": 50,
+      "success_rate": 0.48,
+      "success_rate_95_wilson_ci": [
+        0.34797135286578046,
+        0.6148825510995539
+      ]
+    },
+    {
+      "task": 7,
+      "successes": 19,
+      "episodes": 50,
+      "success_rate": 0.38,
+      "success_rate_95_wilson_ci": [
+        0.25862789310193596,
+        0.5184955306900703
+      ]
+    },
+    {
+      "task": 8,
+      "successes": 14,
+      "episodes": 50,
+      "success_rate": 0.28,
+      "success_rate_95_wilson_ci": [
+        0.17474170665911232,
+        0.4166512369595657
+      ]
+    },
+    {
+      "task": 9,
+      "successes": 33,
+      "episodes": 50,
+      "success_rate": 0.66,
+      "success_rate_95_wilson_ci": [
+        0.521538260502326,
+        0.7756305077749992
+      ]
+    }
+  ],
+  "diagnostics": {
+    "elapsed_seconds": {
+      "count": 500,
+      "min": 7.146535301115364,
+      "mean": 125.17851068189833,
+      "max": 7464.970088205766
+    },
+    "guidance_q_improvement_mean": {
+      "count": 500,
+      "min": 0.0002267983431617419,
+      "mean": 0.002369136626607767,
+      "max": 0.01834396334985892
+    },
+    "guidance_delta_abs_mean": {
+      "count": 500,
+      "min": 0.0008178233489161358,
+      "mean": 0.0022481073259578137,
+      "max": 0.006041925354899528
+    },
+    "selection_q_improvement_over_first_mean": null,
+    "selection_candidate_q_std_mean": null
+  },
+  "all_actions_finite": true,
+  "unique_task_state_seed_keys": 500
+}

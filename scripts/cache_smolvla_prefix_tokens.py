@@ -84,6 +84,7 @@ def main() -> None:
             "mask": mask,
             "source": str(path.resolve()),
             "task_reset_state_id": metadata.get("task_reset_state_id", metadata.get("state_id")),
+            "task_id": metadata.get("task_id"),
             "repeat_id": metadata.get("repeat_id"),
             "success": bool(episode["success"]),
         }

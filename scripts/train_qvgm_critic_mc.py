@@ -45,6 +45,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--seed", type=int, default=1000)
     parser.add_argument("--device", default="cuda")
+    parser.add_argument(
+        "--task-balanced-sampling",
+        action="store_true",
+        help="Sample benchmark tasks uniformly using cache task_id values.",
+    )
     return parser.parse_args()
 
 
@@ -165,11 +170,32 @@ def main() -> None:
         model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay
     )
     generator = torch.Generator(device=args.device).manual_seed(args.seed)
+    train_sampling_weights = None
+    if args.task_balanced_sampling:
+        if "task_id" not in data:
+            raise ValueError("task-balanced sampling requires cache task_id")
+        train_tasks = data["task_id"][train_indices].long()
+        _, inverse, counts = torch.unique(
+            train_tasks, sorted=True, return_inverse=True, return_counts=True
+        )
+        train_sampling_weights = counts[inverse].float().reciprocal()
     history = []
     for step in range(1, args.steps + 1):
-        sampled = train_indices[
-            torch.randint(len(train_indices), (args.batch_size,), generator=generator, device=args.device)
-        ]
+        if train_sampling_weights is None:
+            positions = torch.randint(
+                len(train_indices),
+                (args.batch_size,),
+                generator=generator,
+                device=args.device,
+            )
+        else:
+            positions = torch.multinomial(
+                train_sampling_weights,
+                args.batch_size,
+                replacement=True,
+                generator=generator,
+            )
+        sampled = train_indices[positions]
         prediction = model_values(
             model, data, sampled, "action_chunk_executed", "action_mask"
         )

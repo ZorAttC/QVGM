@@ -1,0 +1,626 @@
+{
+  "protocol": {
+    "tasks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "states_per_task": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "seed": 2001,
+    "episodes": 500,
+    "action_steps_per_replan": 5
+  },
+  "qvgm_checkpoint_selection": {
+    "unique": null,
+    "retained_for_full_evaluation": [
+      "step000500",
+      "step001000"
+    ],
+    "selection_status": "tie retained"
+  },
+  "suite_results": [
+    {
+      "method": "Q-selection N=4",
+      "successes": 246,
+      "episodes": 500,
+      "success_rate": 0.492,
+      "wilson_95_ci": [
+        0.44840780608924286,
+        0.535714183358142
+      ],
+      "per_task": [
+        {
+          "task": 0,
+          "successes": 13,
+          "episodes": 50,
+          "success_rate": 0.26,
+          "success_rate_95_wilson_ci": [
+            0.15871527493552393,
+            0.39553157264848837
+          ]
+        },
+        {
+          "task": 1,
+          "successes": 23,
+          "episodes": 50,
+          "success_rate": 0.46,
+          "success_rate_95_wilson_ci": [
+            0.3296965219222435,
+            0.5960112860084253
+          ]
+        },
+        {
+          "task": 2,
+          "successes": 29,
+          "episodes": 50,
+          "success_rate": 0.58,
+          "success_rate_95_wilson_ci": [
+            0.4423344176857823,
+            0.7062499664528802
+          ]
+        },
+        {
+          "task": 3,
+          "successes": 47,
+          "episodes": 50,
+          "success_rate": 0.94,
+          "success_rate_95_wilson_ci": [
+            0.8378290831116182,
+            0.979385029651026
+          ]
+        },
+        {
+          "task": 4,
+          "successes": 24,
+          "episodes": 50,
+          "success_rate": 0.48,
+          "success_rate_95_wilson_ci": [
+            0.34797135286578046,
+            0.6148825510995539
+          ]
+        },
+        {
+          "task": 5,
+          "successes": 43,
+          "episodes": 50,
+          "success_rate": 0.86,
+          "success_rate_95_wilson_ci": [
+            0.7381380628941446,
+            0.9304916657298371
+          ]
+        },
+        {
+          "task": 6,
+          "successes": 11,
+          "episodes": 50,
+          "success_rate": 0.22,
+          "success_rate_95_wilson_ci": [
+            0.1275391597021442,
+            0.3524154958125367
+          ]
+        },
+        {
+          "task": 7,
+          "successes": 10,
+          "episodes": 50,
+          "success_rate": 0.2,
+          "success_rate_95_wilson_ci": [
+            0.1124375001577611,
+            0.3303710593222542
+          ]
+        },
+        {
+          "task": 8,
+          "successes": 8,
+          "episodes": 50,
+          "success_rate": 0.16,
+          "success_rate_95_wilson_ci": [
+            0.08337420678033404,
+            0.2851421606303499
+          ]
+        },
+        {
+          "task": 9,
+          "successes": 38,
+          "episodes": 50,
+          "success_rate": 0.76,
+          "success_rate_95_wilson_ci": [
+            0.6258731624205708,
+            0.8570260860300828
+          ]
+        }
+      ]
+    },
+    {
+      "method": "Q-guidance",
+      "successes": 297,
+      "episodes": 500,
+      "success_rate": 0.594,
+      "wilson_95_ci": [
+        0.5503970661272916,
+        0.6361695578659367
+      ],
+      "per_task": [
+        {
+          "task": 0,
+          "successes": 20,
+          "episodes": 50,
+          "success_rate": 0.4,
+          "success_rate_95_wilson_ci": [
+            0.27608389730256544,
+            0.5381856225241064
+          ]
+        },
+        {
+          "task": 1,
+          "successes": 27,
+          "episodes": 50,
+          "success_rate": 0.54,
+          "success_rate_95_wilson_ci": [
+            0.40398871399157477,
+            0.6703034780777566
+          ]
+        },
+        {
+          "task": 2,
+          "successes": 42,
+          "episodes": 50,
+          "success_rate": 0.84,
+          "success_rate_95_wilson_ci": [
+            0.7148578393696501,
+            0.916625793219666
+          ]
+        },
+        {
+          "task": 3,
+          "successes": 47,
+          "episodes": 50,
+          "success_rate": 0.94,
+          "success_rate_95_wilson_ci": [
+            0.8378290831116182,
+            0.979385029651026
+          ]
+        },
+        {
+          "task": 4,
+          "successes": 28,
+          "episodes": 50,
+          "success_rate": 0.56,
+          "success_rate_95_wilson_ci": [
+            0.4230602802165686,
+            0.6883780078874284
+          ]
+        },
+        {
+          "task": 5,
+          "successes": 43,
+          "episodes": 50,
+          "success_rate": 0.86,
+          "success_rate_95_wilson_ci": [
+            0.7381380628941446,
+            0.9304916657298371
+          ]
+        },
+        {
+          "task": 6,
+          "successes": 24,
+          "episodes": 50,
+          "success_rate": 0.48,
+          "success_rate_95_wilson_ci": [
+            0.34797135286578046,
+            0.6148825510995539
+          ]
+        },
+        {
+          "task": 7,
+          "successes": 19,
+          "episodes": 50,
+          "success_rate": 0.38,
+          "success_rate_95_wilson_ci": [
+            0.25862789310193596,
+            0.5184955306900703
+          ]
+        },
+        {
+          "task": 8,
+          "successes": 14,
+          "episodes": 50,
+          "success_rate": 0.28,
+          "success_rate_95_wilson_ci": [
+            0.17474170665911232,
+            0.4166512369595657
+          ]
+        },
+        {
+          "task": 9,
+          "successes": 33,
+          "episodes": 50,
+          "success_rate": 0.66,
+          "success_rate_95_wilson_ci": [
+            0.521538260502326,
+            0.7756305077749992
+          ]
+        }
+      ]
+    },
+    {
+      "method": "Q-VGM (step000500)",
+      "successes": 276,
+      "episodes": 500,
+      "success_rate": 0.552,
+      "wilson_95_ci": [
+        0.508179738010616,
+        0.5950273305813826
+      ],
+      "per_task": [
+        {
+          "task": 0,
+          "successes": 16,
+          "episodes": 50,
+          "success_rate": 0.32,
+          "success_rate_95_wilson_ci": [
+            0.20758216260656845,
+            0.45810297308144077
+          ]
+        },
+        {
+          "task": 1,
+          "successes": 28,
+          "episodes": 50,
+          "success_rate": 0.56,
+          "success_rate_95_wilson_ci": [
+            0.4230602802165686,
+            0.6883780078874284
+          ]
+        },
+        {
+          "task": 2,
+          "successes": 41,
+          "episodes": 50,
+          "success_rate": 0.82,
+          "success_rate_95_wilson_ci": [
+            0.6920394632569922,
+            0.9022980732976582
+          ]
+        },
+        {
+          "task": 3,
+          "successes": 48,
+          "episodes": 50,
+          "success_rate": 0.96,
+          "success_rate_95_wilson_ci": [
+            0.8653990931249297,
+            0.9889611156723802
+          ]
+        },
+        {
+          "task": 4,
+          "successes": 19,
+          "episodes": 50,
+          "success_rate": 0.38,
+          "success_rate_95_wilson_ci": [
+            0.25862789310193596,
+            0.5184955306900703
+          ]
+        },
+        {
+          "task": 5,
+          "successes": 47,
+          "episodes": 50,
+          "success_rate": 0.94,
+          "success_rate_95_wilson_ci": [
+            0.8378290831116182,
+            0.979385029651026
+          ]
+        },
+        {
+          "task": 6,
+          "successes": 23,
+          "episodes": 50,
+          "success_rate": 0.46,
+          "success_rate_95_wilson_ci": [
+            0.3296965219222435,
+            0.5960112860084253
+          ]
+        },
+        {
+          "task": 7,
+          "successes": 17,
+          "episodes": 50,
+          "success_rate": 0.34,
+          "success_rate_95_wilson_ci": [
+            0.2243694922250009,
+            0.478461739497674
+          ]
+        },
+        {
+          "task": 8,
+          "successes": 16,
+          "episodes": 50,
+          "success_rate": 0.32,
+          "success_rate_95_wilson_ci": [
+            0.20758216260656845,
+            0.45810297308144077
+          ]
+        },
+        {
+          "task": 9,
+          "successes": 21,
+          "episodes": 50,
+          "success_rate": 0.42,
+          "success_rate_95_wilson_ci": [
+            0.2937500335471198,
+            0.5576655823142176
+          ]
+        }
+      ]
+    },
+    {
+      "method": "Q-VGM (step001000)",
+      "successes": 269,
+      "episodes": 500,
+      "success_rate": 0.538,
+      "wilson_95_ci": [
+        0.494176845283715,
+        0.581243704841207
+      ],
+      "per_task": [
+        {
+          "task": 0,
+          "successes": 12,
+          "episodes": 50,
+          "success_rate": 0.24,
+          "success_rate_95_wilson_ci": [
+            0.1429739139699173,
+            0.3741268375794292
+          ]
+        },
+        {
+          "task": 1,
+          "successes": 27,
+          "episodes": 50,
+          "success_rate": 0.54,
+          "success_rate_95_wilson_ci": [
+            0.40398871399157477,
+            0.6703034780777566
+          ]
+        },
+        {
+          "task": 2,
+          "successes": 37,
+          "episodes": 50,
+          "success_rate": 0.74,
+          "success_rate_95_wilson_ci": [
+            0.6044684273515117,
+            0.8412847250644762
+          ]
+        },
+        {
+          "task": 3,
+          "successes": 47,
+          "episodes": 50,
+          "success_rate": 0.94,
+          "success_rate_95_wilson_ci": [
+            0.8378290831116182,
+            0.979385029651026
+          ]
+        },
+        {
+          "task": 4,
+          "successes": 19,
+          "episodes": 50,
+          "success_rate": 0.38,
+          "success_rate_95_wilson_ci": [
+            0.25862789310193596,
+            0.5184955306900703
+          ]
+        },
+        {
+          "task": 5,
+          "successes": 48,
+          "episodes": 50,
+          "success_rate": 0.96,
+          "success_rate_95_wilson_ci": [
+            0.8653990931249297,
+            0.9889611156723802
+          ]
+        },
+        {
+          "task": 6,
+          "successes": 26,
+          "episodes": 50,
+          "success_rate": 0.52,
+          "success_rate_95_wilson_ci": [
+            0.38511744890044614,
+            0.6520286471342196
+          ]
+        },
+        {
+          "task": 7,
+          "successes": 15,
+          "episodes": 50,
+          "success_rate": 0.3,
+          "success_rate_95_wilson_ci": [
+            0.19103553500880954,
+            0.437503504644534
+          ]
+        },
+        {
+          "task": 8,
+          "successes": 18,
+          "episodes": 50,
+          "success_rate": 0.36,
+          "success_rate_95_wilson_ci": [
+            0.24138749651846741,
+            0.49858983123887307
+          ]
+        },
+        {
+          "task": 9,
+          "successes": 20,
+          "episodes": 50,
+          "success_rate": 0.4,
+          "success_rate_95_wilson_ci": [
+            0.27608389730256544,
+            0.5381856225241064
+          ]
+        }
+      ]
+    }
+  ],
+  "paired_sft_subsets": [
+    {
+      "method": "Q-selection N=4",
+      "states_per_task": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "episodes": 50,
+      "sft_successes": 25,
+      "method_successes": 28,
+      "difference": 0.06,
+      "bootstrap_95_ci": [
+        -0.10000000149011612,
+        0.2199999988079071
+      ],
+      "failure_to_success": 10,
+      "success_to_failure": 7,
+      "mcnemar_p": 0.629058837890625
+    },
+    {
+      "method": "Q-guidance",
+      "states_per_task": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "episodes": 50,
+      "sft_successes": 25,
+      "method_successes": 29,
+      "difference": 0.08,
+      "bootstrap_95_ci": [
+        -0.03999999910593033,
+        0.20000000298023224
+      ],
+      "failure_to_success": 7,
+      "success_to_failure": 3,
+      "mcnemar_p": 0.34375
+    },
+    {
+      "method": "Q-VGM (step000500)",
+      "states_per_task": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "episodes": 100,
+      "sft_successes": 52,
+      "method_successes": 55,
+      "difference": 0.03,
+      "bootstrap_95_ci": [
+        -0.03999999910593033,
+        0.10000000149011612
+      ],
+      "failure_to_success": 8,
+      "success_to_failure": 5,
+      "mcnemar_p": 0.5810546875
+    },
+    {
+      "method": "Q-VGM (step001000)",
+      "states_per_task": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "episodes": 100,
+      "sft_successes": 52,
+      "method_successes": 55,
+      "difference": 0.03,
+      "bootstrap_95_ci": [
+        -0.05999999865889549,
+        0.11999999731779099
+      ],
+      "failure_to_success": 12,
+      "success_to_failure": 9,
+      "mcnemar_p": 0.6636238098144531
+    }
+  ],
+  "interpretation_constraint": "Suite rows share the same 10x50 reset-state protocol, but there is no 500-episode SFT sweep. SFT effect claims use only the explicitly paired subsets."
+}

@@ -143,21 +143,8 @@ class SmolVLARLinfPolicy(nn.Module, BasePolicy):
         self.policy.eval()
         dtype = next(self.policy.parameters()).dtype
         with torch.no_grad(), torch.autocast("cuda", dtype=dtype, enabled=batch["observation.state"].is_cuda):
-            # Use LeRobot's public queue API so evaluation exactly follows its
-            # observation-history and action-chunk semantics.
-            self.policy.reset()
-            first_action = self.policy.select_action(dict(batch), noise=noise)
-            remaining_actions = list(self.policy._queues[ACTION])
-            predicted_action_chunk = first_action.unsqueeze(1)
-            if remaining_actions:
-                predicted_action_chunk = torch.cat(
-                    [predicted_action_chunk, torch.stack(remaining_actions, dim=1)],
-                    dim=1,
-                )
-            queued_actions = [first_action]
-            for _ in range(1, self.num_action_chunks):
-                queued_actions.append(self.policy.select_action(dict(batch)))
-            model_action = torch.stack(queued_actions, dim=1)[..., : self.action_dim]
+            predicted_action_chunk = self.sample_predicted_action_chunk(batch, noise=noise)
+            model_action = predicted_action_chunk[:, : self.num_action_chunks, : self.action_dim]
 
         action = model_action.float()
         if self.clip_actions:
@@ -180,6 +167,21 @@ class SmolVLARLinfPolicy(nn.Module, BasePolicy):
         }
         # RLinf transfers rollout payloads through CPU channels.
         return action.cpu(), _detach_to_cpu(result)
+
+    def sample_predicted_action_chunk(
+        self, prepared_batch: dict[str, Any], noise: torch.Tensor | None = None
+    ) -> torch.Tensor:
+        """Sample one full LeRobot action chunk for every prepared batch row."""
+        self.policy.eval()
+        self.policy.reset()
+        first_action = self.policy.select_action(dict(prepared_batch), noise=noise)
+        remaining_actions = list(self.policy._queues[ACTION])
+        chunk = first_action.unsqueeze(1)
+        if remaining_actions:
+            chunk = torch.cat(
+                [chunk, torch.stack(remaining_actions, dim=1)], dim=1
+            )
+        return chunk
 
     def default_forward(self, forward_inputs: dict[str, Any] | None = None, **kwargs):
         data = forward_inputs or kwargs.get("data")

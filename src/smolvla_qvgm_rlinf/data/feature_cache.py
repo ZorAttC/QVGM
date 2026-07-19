@@ -158,26 +158,29 @@ def within_state_episode_split(
     if not 0.0 < validation_fraction < 1.0:
         raise ValueError("validation_fraction must be in (0,1)")
 
-    episodes_by_state: dict[int, list[tuple[int, int]]] = defaultdict(list)
+    episodes_by_state: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
     for episode_index, episode in enumerate(manifest["episodes"]):
         if episode.get("task_reset_state_id") is None:
             raise ValueError("manifest episode is missing task_reset_state_id")
         if episode.get("repeat_id") is None:
             raise ValueError("manifest episode is missing repeat_id")
-        episodes_by_state[int(episode["task_reset_state_id"])].append(
+        key = (int(episode.get("task_id", -1)), int(episode["task_reset_state_id"]))
+        episodes_by_state[key].append(
             (int(episode["repeat_id"]), episode_index)
         )
 
     validation_episode_indices: set[int] = set()
-    for state_id, repeats in episodes_by_state.items():
+    for task_state, repeats in episodes_by_state.items():
         repeat_ids = [repeat_id for repeat_id, _ in repeats]
         if len(set(repeat_ids)) != len(repeat_ids):
-            raise ValueError(f"duplicate repeat_id within reset state {state_id}")
+            raise ValueError(f"duplicate repeat_id within task/reset state {task_state}")
         if len(repeats) < 2:
-            raise ValueError(f"reset state {state_id} must contain at least two episodes")
+            raise ValueError(f"task/reset state {task_state} must contain at least two episodes")
         count = max(1, math.ceil(len(repeats) * validation_fraction))
         if count >= len(repeats):
-            raise ValueError(f"validation split leaves no training episode for state {state_id}")
+            raise ValueError(
+                f"validation split leaves no training episode for task/reset state {task_state}"
+            )
         validation_episode_indices.update(index for _, index in sorted(repeats)[-count:])
 
     train, validation, success = [], [], []

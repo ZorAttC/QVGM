@@ -114,6 +114,7 @@ def main() -> None:
                 "transitions": length,
                 "offset": offset,
                 "task_index": task_index,
+                "task_id": record.get("task_id"),
                 "reset_state_id": int(state_id),
             }
         )

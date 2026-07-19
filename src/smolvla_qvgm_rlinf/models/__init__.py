@@ -9,6 +9,7 @@ from .prefix_features import (
 )
 from .qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
 from .q_guidance import QGuidanceConfig, guide_action_chunk
+from .q_selection import repeat_policy_batch, select_best_action_chunk
 
 __all__ = [
     "SmolVLARLinfPolicy",
@@ -20,6 +21,8 @@ __all__ = [
     "QVGMCriticEnsemble",
     "QGuidanceConfig",
     "guide_action_chunk",
+    "select_best_action_chunk",
+    "repeat_policy_batch",
 ]
 from .qvgm_residual import (
     QVGMResidualConfig,

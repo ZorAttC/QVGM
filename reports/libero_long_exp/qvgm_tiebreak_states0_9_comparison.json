@@ -1,0 +1,119 @@
+{
+  "protocol": {
+    "tasks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "states_per_task": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "seed": 2001,
+    "episodes_per_method": 100,
+    "action_steps_per_replan": 5,
+    "paired": true,
+    "method": "qvgm"
+  },
+  "base": {
+    "model_paths": [
+      "/home/caoyuhao/QVGM/checkpoints/smolvla_libero_long/orientation_fixed_v2_public_recipe_20k/checkpoint-final/pretrained_model"
+    ],
+    "successes": 52,
+    "success_rate": 0.52
+  },
+  "selection_rule": {
+    "primary": "highest closed-loop successes on the common paired gate",
+    "latest_checkpoint_tiebreak": false,
+    "tie_policy": "retain all tied checkpoints for additional evidence"
+  },
+  "highest_point_estimate_successes": 55,
+  "highest_point_estimate_labels": [
+    "step000500",
+    "step001000"
+  ],
+  "unique_recommendation_for_10x50": null,
+  "gates": [
+    {
+      "label": "step000500",
+      "source": "/home/caoyuhao/QVGM/reports/libero_long_exp/qvgm_step000500_gate_states0_9.json",
+      "model_paths": [
+        "/home/caoyuhao/QVGM/checkpoints/qvgm_policy/libero_long_orientation_fixed_v2_residual_velocity_v1/checkpoint-000500/pretrained_model"
+      ],
+      "successes": 55,
+      "success_rate": 0.55,
+      "wilson_95_ci": [
+        0.45244602997442135,
+        0.6438546202048803
+      ],
+      "paired_difference": 0.03,
+      "paired_bootstrap_95_ci": [
+        -0.03999999910593033,
+        0.10000000149011612
+      ],
+      "failure_to_success": 8,
+      "success_to_failure": 5,
+      "mcnemar_p": 0.5810546875,
+      "all_actions_finite": true
+    },
+    {
+      "label": "step001000",
+      "source": "/home/caoyuhao/QVGM/reports/libero_long_exp/qvgm_step001000_gate_states0_9.json",
+      "model_paths": [
+        "/home/caoyuhao/QVGM/checkpoints/qvgm_policy/libero_long_orientation_fixed_v2_residual_velocity_v1/checkpoint-001000/pretrained_model"
+      ],
+      "successes": 55,
+      "success_rate": 0.55,
+      "wilson_95_ci": [
+        0.45244602997442135,
+        0.6438546202048803
+      ],
+      "paired_difference": 0.03,
+      "paired_bootstrap_95_ci": [
+        -0.05999999865889549,
+        0.11999999731779099
+      ],
+      "failure_to_success": 12,
+      "success_to_failure": 9,
+      "mcnemar_p": 0.6636238098144531,
+      "all_actions_finite": true
+    },
+    {
+      "label": "final",
+      "source": "/home/caoyuhao/QVGM/reports/libero_long_exp/qvgm_final_gate_states0_9.json",
+      "model_paths": [
+        "/home/caoyuhao/QVGM/checkpoints/qvgm_policy/libero_long_orientation_fixed_v2_residual_velocity_v1/checkpoint-final/pretrained_model"
+      ],
+      "successes": 52,
+      "success_rate": 0.52,
+      "wilson_95_ci": [
+        0.4231657776522397,
+        0.615354482419481
+      ],
+      "paired_difference": 0.0,
+      "paired_bootstrap_95_ci": [
+        -0.07000000029802322,
+        0.07000000029802322
+      ],
+      "failure_to_success": 7,
+      "success_to_failure": 7,
+      "mcnemar_p": 1.0,
+      "all_actions_finite": true
+    }
+  ]
+}

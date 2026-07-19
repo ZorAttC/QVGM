@@ -1,4 +1,4 @@
-"""Single-task LIBERO HDF5 dataset with SmolVLA action chunks."""
+"""LIBERO HDF5 datasets with SmolVLA action chunks."""
 
 from __future__ import annotations
 
@@ -14,17 +14,26 @@ def _demo_names(handle: h5py.File) -> list[str]:
     return sorted(handle["data"], key=lambda name: int(name.split("_")[-1]))
 
 
-def compute_libero_hdf5_stats(path: str | Path) -> dict[str, dict[str, torch.Tensor]]:
-    """Compute state/action mean and std over one LIBERO task file."""
+def compute_libero_hdf5_stats(
+    path: str | Path | list[str | Path] | tuple[str | Path, ...],
+) -> dict[str, dict[str, torch.Tensor]]:
+    """Compute joint state/action statistics over one or more task files."""
+    paths = [path] if isinstance(path, (str, Path)) else list(path)
+    if not paths:
+        raise ValueError("at least one LIBERO HDF5 path is required")
     states, actions = [], []
-    with h5py.File(path, "r") as handle:
-        for name in _demo_names(handle):
-            demo = handle["data"][name]
-            obs = demo["obs"]
-            states.append(
-                np.concatenate((obs["ee_pos"][:], obs["ee_ori"][:], obs["gripper_states"][:]), axis=-1)
-            )
-            actions.append(demo["actions"][:])
+    for current_path in paths:
+        with h5py.File(current_path, "r") as handle:
+            for name in _demo_names(handle):
+                demo = handle["data"][name]
+                obs = demo["obs"]
+                states.append(
+                    np.concatenate(
+                        (obs["ee_pos"][:], obs["ee_ori"][:], obs["gripper_states"][:]),
+                        axis=-1,
+                    )
+                )
+                actions.append(demo["actions"][:])
     output = {}
     for key, values in (("observation.state", states), ("action", actions)):
         array = np.concatenate(values).astype(np.float32)
@@ -72,8 +81,11 @@ class LiberoHDF5TaskDataset(Dataset):
         padding = np.arange(self.chunk_size) >= valid
 
         def image(key: str) -> torch.Tensor:
-            # HDF5 demonstrations are already stored in dataset orientation and RGB order.
-            array = np.asarray(obs[key][frame])
+            # LIBERO HDF5 stores raw MuJoCo camera images. RLinf rotates live
+            # simulator observations by 180 degrees before policy inference;
+            # apply the same transform here so SFT and rollout pixels share
+            # one convention.
+            array = np.ascontiguousarray(np.asarray(obs[key][frame])[::-1, ::-1])
             return torch.from_numpy(array.copy()).permute(2, 0, 1).float().div_(255.0)
 
         return {
@@ -84,3 +96,46 @@ class LiberoHDF5TaskDataset(Dataset):
             "actions_id_pad": torch.from_numpy(padding),
             "task": self.task,
         }
+
+
+class LiberoHDF5MultiTaskDataset(Dataset):
+    """Concatenate LIBERO task files while preserving task identity per frame."""
+
+    def __init__(
+        self,
+        paths: list[str | Path] | tuple[str | Path, ...],
+        tasks: list[str] | tuple[str, ...],
+        chunk_size: int = 50,
+    ):
+        if len(paths) != len(tasks):
+            raise ValueError("paths and tasks must have the same length")
+        if not paths:
+            raise ValueError("at least one task is required")
+        self.paths = [Path(path) for path in paths]
+        self.tasks = list(tasks)
+        self.chunk_size = int(chunk_size)
+        self.datasets = [
+            LiberoHDF5TaskDataset(path, task, chunk_size=self.chunk_size)
+            for path, task in zip(self.paths, self.tasks, strict=True)
+        ]
+        self.samples: list[tuple[int, int]] = []
+        self.task_frame_counts = [len(dataset) for dataset in self.datasets]
+        self.task_demo_counts = [
+            len({name for name, _, _ in dataset.samples}) for dataset in self.datasets
+        ]
+        for task_index, dataset in enumerate(self.datasets):
+            self.samples.extend((task_index, sample_index) for sample_index in range(len(dataset)))
+
+    def __len__(self) -> int:
+        return len(self.samples)
+
+    def __getitem__(self, index: int) -> dict[str, torch.Tensor | str]:
+        task_index, sample_index = self.samples[index]
+        return self.datasets[task_index][sample_index]
+
+    def task_balanced_sample_weights(self) -> torch.Tensor:
+        """Return weights that give every task equal sampling probability."""
+        weights = torch.empty(len(self), dtype=torch.double)
+        for index, (task_index, _) in enumerate(self.samples):
+            weights[index] = 1.0 / self.task_frame_counts[task_index]
+        return weights

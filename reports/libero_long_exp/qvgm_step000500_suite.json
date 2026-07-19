@@ -1,0 +1,203 @@
+{
+  "protocol": {
+    "tasks": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9
+    ],
+    "states_per_task": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49
+    ],
+    "seed": 2001,
+    "episodes": 500,
+    "method": "qvgm",
+    "action_steps_per_replan": 5
+  },
+  "artifacts": {
+    "model_path": "/home/caoyuhao/QVGM/checkpoints/qvgm_policy/libero_long_orientation_fixed_v2_residual_velocity_v1/checkpoint-000500/pretrained_model",
+    "critic_checkpoint": null,
+    "feature_extractor_checkpoint": null
+  },
+  "method_config": {
+    "guidance": null,
+    "selection": null
+  },
+  "successes": 276,
+  "success_rate": 0.552,
+  "success_rate_95_wilson_ci": [
+    0.508179738010616,
+    0.5950273305813826
+  ],
+  "per_task": [
+    {
+      "task": 0,
+      "successes": 16,
+      "episodes": 50,
+      "success_rate": 0.32,
+      "success_rate_95_wilson_ci": [
+        0.20758216260656845,
+        0.45810297308144077
+      ]
+    },
+    {
+      "task": 1,
+      "successes": 28,
+      "episodes": 50,
+      "success_rate": 0.56,
+      "success_rate_95_wilson_ci": [
+        0.4230602802165686,
+        0.6883780078874284
+      ]
+    },
+    {
+      "task": 2,
+      "successes": 41,
+      "episodes": 50,
+      "success_rate": 0.82,
+      "success_rate_95_wilson_ci": [
+        0.6920394632569922,
+        0.9022980732976582
+      ]
+    },
+    {
+      "task": 3,
+      "successes": 48,
+      "episodes": 50,
+      "success_rate": 0.96,
+      "success_rate_95_wilson_ci": [
+        0.8653990931249297,
+        0.9889611156723802
+      ]
+    },
+    {
+      "task": 4,
+      "successes": 19,
+      "episodes": 50,
+      "success_rate": 0.38,
+      "success_rate_95_wilson_ci": [
+        0.25862789310193596,
+        0.5184955306900703
+      ]
+    },
+    {
+      "task": 5,
+      "successes": 47,
+      "episodes": 50,
+      "success_rate": 0.94,
+      "success_rate_95_wilson_ci": [
+        0.8378290831116182,
+        0.979385029651026
+      ]
+    },
+    {
+      "task": 6,
+      "successes": 23,
+      "episodes": 50,
+      "success_rate": 0.46,
+      "success_rate_95_wilson_ci": [
+        0.3296965219222435,
+        0.5960112860084253
+      ]
+    },
+    {
+      "task": 7,
+      "successes": 17,
+      "episodes": 50,
+      "success_rate": 0.34,
+      "success_rate_95_wilson_ci": [
+        0.2243694922250009,
+        0.478461739497674
+      ]
+    },
+    {
+      "task": 8,
+      "successes": 16,
+      "episodes": 50,
+      "success_rate": 0.32,
+      "success_rate_95_wilson_ci": [
+        0.20758216260656845,
+        0.45810297308144077
+      ]
+    },
+    {
+      "task": 9,
+      "successes": 21,
+      "episodes": 50,
+      "success_rate": 0.42,
+      "success_rate_95_wilson_ci": [
+        0.2937500335471198,
+        0.5576655823142176
+      ]
+    }
+  ],
+  "diagnostics": {
+    "elapsed_seconds": {
+      "count": 500,
+      "min": 4.478174583986402,
+      "mean": 28.98282796358224,
+      "max": 295.91688406374305
+    },
+    "guidance_q_improvement_mean": null,
+    "guidance_delta_abs_mean": null,
+    "selection_q_improvement_over_first_mean": null,
+    "selection_candidate_q_std_mean": null
+  },
+  "all_actions_finite": true,
+  "unique_task_state_seed_keys": 500
+}
