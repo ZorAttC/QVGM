@@ -10,6 +10,10 @@ htmlcov/
 
 # Virtual environments and local package artifacts
 .venv/
+.venv-rocm/
+.venv-*/
+.tools/
+.wheelhouse/
 venv/
 env/
 *.egg-info/
@@ -39,6 +43,7 @@ dist/
 # Logs and temporary files
 *.log
 *.tmp
+*.bak
 *.swp
 *.swo
 *~

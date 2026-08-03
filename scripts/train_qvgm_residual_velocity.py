@@ -123,12 +123,13 @@ def main() -> None:
     policy.model.vlm_with_expert.get_vlm_model().eval()
     policy.model.state_proj.eval()
 
+    critic_device = str(cfg.get("critic_device", device))
     critic_payload = torch.load(
-        cfg.critic_checkpoint, map_location=device, weights_only=True
+        cfg.critic_checkpoint, map_location=critic_device, weights_only=True
     )
     critic = QVGMCriticEnsemble(
         QVGMCriticConfig(**critic_payload["config"])
-    ).to(device)
+    ).to(critic_device)
     critic.load_state_dict(critic_payload["model"])
     critic.eval().requires_grad_(False)
     residual_config = QVGMResidualConfig(**OmegaConf.to_container(cfg.residual, resolve=True))
@@ -196,7 +197,15 @@ def main() -> None:
     started = time.perf_counter()
     for step in range(start_step + 1, total_steps + 1):
         optimizer.zero_grad(set_to_none=True)
-        totals = {"loss": 0.0, "q_improvement": 0.0, "action_delta_abs": 0.0, "target_residual_norm": 0.0}
+        totals = {
+            "loss": 0.0,
+            "q_improvement": 0.0,
+            "action_delta_abs": 0.0,
+            "target_residual_norm": 0.0,
+            "target_confidence": 0.0,
+            "critic_disagreement": 0.0,
+            "base_anchor_loss": 0.0,
+        }
         for _ in range(accumulation):
             if sampling_weights is None:
                 indices = torch.randint(

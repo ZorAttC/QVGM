@@ -6,9 +6,15 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import time
 from pathlib import Path
+
+# DataLoader workers are forked after the policy loads Hugging Face tokenizers.
+# Keep tokenizer internals single-threaded in this process and its children so
+# tokenizers neither emits fork warnings nor risks a fork/parallelism deadlock.
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 import numpy as np
 import torch
@@ -18,6 +24,7 @@ from torch.utils.data import DataLoader, WeightedRandomSampler
 from smolvla_qvgm_rlinf.data import (
     LiberoHDF5MultiTaskDataset,
     LiberoHDF5TaskDataset,
+    LiberoLeRobotTaskDataset,
     compute_libero_hdf5_stats,
 )
 from smolvla_qvgm_rlinf.models.checkpoint import load_smolvla_checkpoint
@@ -38,7 +45,19 @@ def main() -> None:
     torch.manual_seed(cfg.seed)
 
     sampler = None
-    if "datasets" in cfg:
+    if "lerobot_root" in cfg:
+        dataset_paths = [str(cfg.lerobot_root)]
+        task_texts = [str(cfg.task)]
+        dataset = LiberoLeRobotTaskDataset(
+            cfg.lerobot_root,
+            str(cfg.task),
+            num_episodes=cfg.get("num_episodes"),
+            episodes=OmegaConf.to_object(cfg.episodes) if "episodes" in cfg else None,
+            chunk_size=50,
+        )
+        stats = dataset.dataset_stats()
+        print(json.dumps(dataset.summary(), indent=2), flush=True)
+    elif "datasets" in cfg:
         dataset_paths = [str(item.path) for item in cfg.datasets]
         task_texts = [str(item.task) for item in cfg.datasets]
         stats = compute_libero_hdf5_stats(dataset_paths)
@@ -116,21 +135,27 @@ def main() -> None:
     checkpoint = output / "checkpoint-final" / "pretrained_model"
     checkpoint.mkdir(parents=True, exist_ok=True)
     policy.save_pretrained(checkpoint)
+    if isinstance(dataset, LiberoHDF5MultiTaskDataset):
+        dataset_demos = sum(dataset.task_demo_counts)
+        task_frame_counts = list(dataset.task_frame_counts)
+    elif isinstance(dataset, LiberoLeRobotTaskDataset):
+        dataset_demos = len(dataset.episodes)
+        task_frame_counts = [len(dataset)]
+    else:
+        dataset_demos = len({name for name, _, _ in dataset.samples})
+        task_frame_counts = [len(dataset)]
     metrics = {
         "steps": steps,
         "dataset_frames": len(dataset),
-        "dataset_demos": (
-            sum(dataset.task_demo_counts)
-            if isinstance(dataset, LiberoHDF5MultiTaskDataset)
-            else len({name for name, _, _ in dataset.samples})
-        ),
+        "dataset_demos": dataset_demos,
         "dataset_tasks": len(task_texts),
         "dataset_paths": dataset_paths,
         "task_texts": task_texts,
-        "task_frame_counts": (
-            dataset.task_frame_counts
-            if isinstance(dataset, LiberoHDF5MultiTaskDataset)
-            else [len(dataset)]
+        "task_frame_counts": task_frame_counts,
+        "dataset_episodes": (
+            dataset.episode_indices
+            if isinstance(dataset, LiberoLeRobotTaskDataset)
+            else None
         ),
         "task_balanced_sampling": sampler is not None,
         "initial_loss": records[0]["loss"],

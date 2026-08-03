@@ -1,0 +1,48 @@
+{
+  "torch": "2.8.0+rocm6.4",
+  "hip": "6.4.43482-0f2d60242",
+  "gfx": "gfx1100",
+  "triton_env": "TRUE",
+  "backend": "triton",
+  "version": "2.8.3.post1",
+  "module": "flash_attn.flash_attn_triton_amd.interface_fa",
+  "path": "/workspace/flash-attention/flash_attn/__init__.py",
+  "dense": {
+    "fp16_causal_0": {
+      "max_abs_error": 0.000244140625,
+      "finite_output_and_grads": true
+    },
+    "fp16_causal_1": {
+      "max_abs_error": 0.0009765625,
+      "finite_output_and_grads": true
+    },
+    "bf16_causal_0": {
+      "max_abs_error": 0.00390625,
+      "finite_output_and_grads": true
+    },
+    "bf16_causal_1": {
+      "max_abs_error": 0.00390625,
+      "finite_output_and_grads": true
+    }
+  },
+  "varlen": {
+    "fp16": {
+      "max_abs_error": 0.00048828125,
+      "finite_output_and_grads": true,
+      "lengths": [
+        73,
+        128,
+        191
+      ]
+    },
+    "bf16": {
+      "max_abs_error": 0.00390625,
+      "finite_output_and_grads": true,
+      "lengths": [
+        73,
+        128,
+        191
+      ]
+    }
+  }
+}

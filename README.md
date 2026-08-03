@@ -1,5 +1,11 @@
 # SmolVLA + Q-VGM on RLinf
 
+## AMD / ROCm environment
+
+For the tested AMD `gfx1100` setup, including installation, activation,
+verification, and known compatibility notes, see
+[`AMD_ROCM_ENVIRONMENT.md`](AMD_ROCM_ENVIRONMENT.md).
+
 ## Activate the standard LIBERO environment
 
 ```bash

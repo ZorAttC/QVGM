@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -346,20 +347,49 @@ def main() -> None:
     finally:
         env.env.close()
 
+    successes = [record for record in records if record["success"]]
+    success_count = len(successes)
+    episode_count = len(records)
+    success_rate = success_count / episode_count
+    # Wilson score interval is well behaved for finite rollout counts, including
+    # the all-success and all-failure cases where a normal approximation is not.
+    z = 1.959963984540054
+    denominator = 1.0 + z * z / episode_count
+    center = (success_rate + z * z / (2.0 * episode_count)) / denominator
+    margin = (
+        z
+        * math.sqrt(
+            success_rate * (1.0 - success_rate) / episode_count
+            + z * z / (4.0 * episode_count * episode_count)
+        )
+        / denominator
+    )
+    successful_steps = [record["steps"] for record in successes]
+
     summary = {
         "suite": args.task_suite,
         "task_id": args.task_id,
-        "episodes": len(records),
+        "episodes": episode_count,
         "states": states,
         "seeds": seeds,
-        "successes": sum(record["success"] for record in records),
-        "success_rate": sum(record["success"] for record in records) / len(records),
+        "successes": success_count,
+        "success_rate": success_rate,
+        "success_rate_wilson_95": {
+            "lower": max(0.0, center - margin),
+            "upper": min(1.0, center + margin),
+        },
         "failures": [
             {"state": record["task_reset_state_id"], "seed": record["seed"]}
             for record in records
             if not record["success"]
         ],
         "mean_steps": float(np.mean([record["steps"] for record in records])),
+        "mean_successful_steps": (
+            float(np.mean(successful_steps)) if successful_steps else None
+        ),
+        "median_successful_steps": (
+            float(np.median(successful_steps)) if successful_steps else None
+        ),
         "all_actions_finite": all(record["action_finite"] for record in records),
         "critic_mode": (
             args.critic_mode if args.critic_checkpoint is not None else "none"

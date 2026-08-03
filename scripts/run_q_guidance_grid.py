@@ -10,7 +10,10 @@ from pathlib import Path
 
 import torch
 
-from smolvla_qvgm_rlinf.data.feature_cache import within_state_episode_split
+from smolvla_qvgm_rlinf.data.feature_cache import (
+    state_stratified_split,
+    within_state_episode_split,
+)
 from smolvla_qvgm_rlinf.models.q_guidance import QGuidanceConfig, guide_action_chunk
 from smolvla_qvgm_rlinf.models.qvgm_critic import QVGMCriticConfig, QVGMCriticEnsemble
 
@@ -35,6 +38,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--optimize-prefix-steps", type=int, default=5)
     parser.add_argument("--optimize-action-dims", type=int, default=7)
     parser.add_argument("--validation-fraction", type=float, default=1 / 3)
+    parser.add_argument(
+        "--validation-states",
+        help="comma-separated reset-state IDs; mutually exclusive with validation-fraction",
+    )
     parser.add_argument("--batch-size", type=int, default=512)
     parser.add_argument("--maximum-saturation-increase", type=float, default=0.005)
     parser.add_argument("--device", default="cuda")
@@ -178,7 +185,19 @@ def main() -> None:
         raise FileNotFoundError(f"no checkpoints match {args.checkpoint_glob}")
     args.output_dir.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(args.manifest.read_text())
-    _, indices, _ = within_state_episode_split(manifest, args.validation_fraction)
+    if args.validation_states:
+        validation_states = set(comma_separated(args.validation_states, int))
+        _, indices, _ = state_stratified_split(manifest, validation_states)
+        validation_split = {
+            "mode": "state_stratified",
+            "validation_states": sorted(validation_states),
+        }
+    else:
+        _, indices, _ = within_state_episode_split(manifest, args.validation_fraction)
+        validation_split = {
+            "mode": "within_state_episode",
+            "validation_fraction": args.validation_fraction,
+        }
     indices = indices.to(args.device)
     data = torch.load(args.cache, map_location=args.device, weights_only=True)
     records = []
@@ -267,6 +286,8 @@ def main() -> None:
             key: str(value) if isinstance(value, Path) else value
             for key, value in vars(args).items()
         },
+        "validation_split": validation_split,
+        "validation_transitions": len(indices),
         "checkpoints": len(checkpoints),
         "configurations": len(records),
         "eligible_configurations": len(eligible),

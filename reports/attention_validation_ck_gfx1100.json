@@ -1,0 +1,48 @@
+{
+  "torch": "2.8.0+rocm6.4",
+  "hip": "6.4.43482-0f2d60242",
+  "gfx": "gfx1100",
+  "triton_env": null,
+  "backend": "ck",
+  "version": "2.8.4",
+  "module": "flash_attn_2_cuda",
+  "path": "/workspace/QVGM/.venv-rocm/lib/python3.11/site-packages/flash_attn/__init__.py",
+  "dense": {
+    "fp16_causal_0": {
+      "max_abs_error": 0.00048828125,
+      "finite_output_and_grads": true
+    },
+    "fp16_causal_1": {
+      "max_abs_error": 0.0009765625,
+      "finite_output_and_grads": true
+    },
+    "bf16_causal_0": {
+      "max_abs_error": 0.00390625,
+      "finite_output_and_grads": true
+    },
+    "bf16_causal_1": {
+      "max_abs_error": 0.00390625,
+      "finite_output_and_grads": true
+    }
+  },
+  "varlen": {
+    "fp16": {
+      "max_abs_error": 0.00048828125,
+      "finite_output_and_grads": true,
+      "lengths": [
+        73,
+        128,
+        191
+      ]
+    },
+    "bf16": {
+      "max_abs_error": 0.00390625,
+      "finite_output_and_grads": true,
+      "lengths": [
+        73,
+        128,
+        191
+      ]
+    }
+  }
+}

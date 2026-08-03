@@ -5,6 +5,8 @@ from torch import nn
 
 from smolvla_qvgm_rlinf.models.qvgm_residual import (
     QVGMResidualConfig,
+    bound_residual_norm,
+    conservative_target_confidence,
     configure_qvgm_trainable_parameters,
     effective_residual_velocity,
     environment_to_model_action,
@@ -40,6 +42,44 @@ def test_effective_residual_projects_exactly_to_improved_clean_action():
     projected = x_t - time[:, None, None] * (base_velocity + residual)
     assert torch.allclose(clean, x_t - time[:, None, None] * base_velocity)
     assert torch.allclose(projected, improved, atol=1e-6)
+
+
+def test_conservative_confidence_rejects_low_advantage_and_penalizes_uncertainty():
+    config = QVGMResidualConfig(
+        use_confidence_gate=True,
+        advantage_threshold=0.01,
+        advantage_soft_scale=0.02,
+        uncertainty_scale=10.0,
+        minimum_confidence=0.05,
+    )
+    advantage = torch.tensor([[0.005], [0.02], [0.02], [0.04]])
+    disagreement = torch.tensor([[0.0], [0.0], [0.1], [0.0]])
+    confidence = conservative_target_confidence(advantage, disagreement, config)
+    assert confidence[0].item() == 0
+    assert confidence[1] > confidence[2]
+    assert confidence[3].item() == 1
+    assert torch.all((confidence >= 0) & (confidence <= 1))
+
+
+def test_confidence_gate_is_backward_compatible_when_disabled():
+    config = QVGMResidualConfig(
+        use_confidence_gate=False,
+        advantage_threshold=0.5,
+        uncertainty_scale=100.0,
+    )
+    confidence = conservative_target_confidence(
+        torch.tensor([[0.0], [0.1]]),
+        torch.tensor([[10.0], [10.0]]),
+        config,
+    )
+    assert torch.equal(confidence, torch.ones_like(confidence))
+
+
+def test_target_residual_norm_bound_is_per_sample():
+    residual = torch.tensor([[[3.0, 4.0]], [[0.3, 0.4]]])
+    bounded = bound_residual_norm(residual, 1.0)
+    norms = bounded.flatten(1).norm(dim=1)
+    assert torch.allclose(norms, torch.tensor([1.0, 0.5]))
 
 
 def test_q_ascent_keep_best_and_preserves_unoptimized_model_dimensions():
